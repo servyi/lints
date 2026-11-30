@@ -232,17 +232,26 @@ fn unwrap_to_leaf<'tcx>(
         return Some(e);
     }
     match e.kind {
-        // `&*p`, `(*p).field`, and reference-deref layers stay part of the
-        // same place operation.
+        // `&*p`, `(*p).field`, and deref layers stay part of the same
+        // place operation. A deref layer that is not itself the leaf is
+        // safe by construction: the leaf finder classifies every
+        // raw-pointer deref as a leaf, so a non-leaf deref is a
+        // reference or smart-pointer (Box-style) deref. The stored-line
+        // idiom — `unsafe { &raw mut **this }`, one raw deref behind a
+        // safe Box deref, with no other way to spell the load without
+        // materializing a reference — rides this arm.
         ExprKind::AddrOf(_, _, inner)
         | ExprKind::Field(inner, _)
         | ExprKind::Unary(hir::UnOp::Deref, inner) => {
             if matches!(e.kind, ExprKind::Unary(hir::UnOp::Deref, _)) {
-                let is_ref = cx
+                let inner_is_raw = cx
                     .typeck_results()
                     .expr_ty_opt(inner)
-                    .is_some_and(|ty| matches!(ty.kind(), ty::Ref(..)));
-                if !is_ref {
+                    .is_some_and(|ty| ty.is_raw_ptr());
+                if inner_is_raw {
+                    // This deref requires unsafe and is not the leaf (the
+                    // base case matched above) — a second unsafe
+                    // operation, not the one-op shape.
                     return None;
                 }
             }

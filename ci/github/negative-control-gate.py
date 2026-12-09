@@ -303,7 +303,20 @@ def run_target(file, mine=None, check=False):
 
 files = sorted({f for f, _ in need})
 runnables = [(f, runner_of(f)) for f in files]
+# Review-covered: a changed test region in a file no cargo target runs
+# — a fixture, an example, or a target the PR keeps outside tests/ on
+# purpose, like a live-test target that needs the real provider and is
+# ignored in CI. Printed and dropped here: left in `need`, such a test
+# can never fail (nothing runs it), and the final coverage check would
+# read it as "passes on every branch" and reject the PR — the opposite
+# of what review-covered means.
+for f, r in runnables:
+    if r is None:
+        for (ff, p) in sorted(need):
+            if ff == f:
+                print(f"  {f} :: {p}: no cargo target — review-covered, not run by the gate")
 runnables = [(f, r) for f, r in runnables if r is not None]
+need = {k: v for k, v in need.items() if runner_of(k[0]) is not None}
 if not runnables:
     print("changed tests map to no runner — gate passes (review covers them)")
     sys.exit(0)
@@ -332,13 +345,8 @@ for (f, p) in need:
 # ── specific test must FAIL there — and NOTHING ELSE may. ──
 self_caught = set()
 for f in sorted({f for (f, _p) in need}):
-    if runner_of(f) is None:
-        # no cargo target runs this file's tests (a fixture, an example):
-        # review-covered — the gate only rules on cargo-runnable tests
-        for (ff, p) in sorted(need):
-            if ff == f:
-                print(f"  {f} :: {p}: no cargo target — review-covered, not run by the gate")
-        continue
+    # review-covered files were dropped from `need` before the runners
+    # were mapped; every file left here has a cargo target
     out = sh("git", "rev-list", base + ".." + head, "--", f).stdout
     shas = out.split()
     if not shas:

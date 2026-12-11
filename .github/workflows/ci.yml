@@ -89,7 +89,7 @@ jobs:
       - name: the collection lints ITSELF (self-apply — review on #11)
         run: |
           RUSTC_WRAPPER="$PWD/target/debug/servyi-lint" \
-          RUSTFLAGS="-D unsafe_scope -D custom_parser -D non_test_panic_allow -D unsound_constructor -D workspace_lints_table -W inline_literal" \
+          RUSTFLAGS="-D unsafe_scope -D custom_parser -D non_test_panic_allow -D unsound_constructor -D workspace_lints_table -W inline_literal -D dependson" \
           CARGO_TARGET_DIR=target/self-apply \
           cargo +nightly-2026-09-21 check --workspace
       - name: the collection clippy-checks ITSELF (the action's flag list — consumers get it, so do we)
@@ -139,9 +139,23 @@ jobs:
             if [ $rc -eq 0 ]; then echo "FAIL: $f was not caught by clippy list"; fail=1; fi
           done
           exit $fail
+      - name: dependson bad fixtures must be denied (each case individually)
+        run: |
+          set +e
+          fail=0
+          for f in tests/bad/dependson/*.rs; do
+            SERVYI_DEPENDSON_MANIFEST=$PWD/tests/dependson-manifest.toml \
+              ./target/debug/servyi-lint \
+              "$f" --crate-type bin --edition 2021 --out-dir target/fixture-out -D dependson >/dev/null 2>&1
+            rc=$?
+            if [ $rc -eq 0 ]; then echo "FAIL: $f was not denied"; fail=1; fi
+          done
+          exit $fail
+
       - name: good fixtures must pass driver AND clippy list
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # approval verification uses it when present (rate-limit roulette otherwise)
+          SERVYI_DEPENDSON_MANIFEST: ${{ github.workspace }}/tests/dependson-manifest.toml
         run: |
           set +e
           fail=0
@@ -149,7 +163,7 @@ jobs:
             ./target/debug/servyi-lint \
               "$f" --crate-type bin --edition 2021 --out-dir target/fixture-out \
               --extern fixture_derive=$PWD/target/debug/libfixture_derive.so \
-              -D unsafe_scope -D custom_parser -D non_test_panic_allow -D unsound_constructor -D inline_literal >/dev/null 2>&1
+              -D unsafe_scope -D custom_parser -D non_test_panic_allow -D unsound_constructor -D inline_literal -D dependson >/dev/null 2>&1
             rc=$?
             if [ "$rc" -ne 0 ]; then
               echo "FAIL: $f produced a false positive in the driver"

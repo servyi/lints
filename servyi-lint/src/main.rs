@@ -20,6 +20,9 @@
 //!   exemption.
 //! - `lint-workspace-lints-table` — `workspace_lints_table`: the
 //!   workspace manifest defines no lint tables.
+//! - `lint-dependson` — `dependson`: a `#[servyi::dependson(name =
+//!   "spec")]` tag holds the manifest to the exact pin the tagged code
+//!   depends on, and requires the comment above it that says why.
 //!
 //! Used as a `RUSTC_WRAPPER`: cargo invokes this binary in place of
 //! rustc; it registers the extra late lints and otherwise behaves
@@ -40,6 +43,7 @@ impl rustc_driver::Callbacks for LintCallbacks {
                 prev(sess, store);
             }
             lint_custom_parser::register(store);
+            lint_dependson::register(store);
             lint_inline_literal::register(store);
             lint_non_test_panic_allow::register(store);
             lint_unsafe_scope::register(store);

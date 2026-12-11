@@ -1,0 +1,4 @@
+[dependencies]
+text2num = "2.8.0"
+kette-vm = { git = "https://github.com/TriedAngle/KetteVM", rev = "c856ff7" }
+unpinned = { path = "../somewhere" }

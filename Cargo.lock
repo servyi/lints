@@ -212,6 +212,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lint-dependson"
+version = "0.1.0"
+dependencies = [
+ "servyi-lint-core",
+ "toml",
+]
+
+[[package]]
 name = "lint-inline-literal"
 version = "0.1.0"
 dependencies = [
@@ -440,6 +448,7 @@ name = "servyi-lint"
 version = "0.1.0"
 dependencies = [
  "lint-custom-parser",
+ "lint-dependson",
  "lint-inline-literal",
  "lint-non-test-panic-allow",
  "lint-unsafe-scope",

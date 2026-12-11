@@ -297,3 +297,45 @@ use ...;
    above the explanation. Files carrying that header are exempt from
    the lint wholesale. `#[allow(custom_parser)]` remains the per-site
    escape.
+
+## `dependson`
+
+A site that depends on an exact dependency pin says so, and the lint
+holds the manifest to it:
+
+```rust
+// The code below checks the engine's tool surface as it is at this rev;
+// an upgrade can move what the tools install (KetteVM#117), and this
+// check must be revisited with it.
+#[servyi::dependson(kettevm = "c855ff7")]
+const REMOVE_ENGINE_TOOLS: &str = "delete globalThis.KetteTools;";
+```
+
+The tag names a dependency — by its package name (`vm`), or by any part
+of its source URL (`kettevm` matches `github.com/TriedAngle/KetteVM`,
+covering every package of that source) — and the exact pin the tagged
+code depends on: the `rev` (or `tag`/`branch`) of a git dependency, the
+`version` of a registry one. The lint checks the crate's manifest:
+every entry the name matches must carry exactly that pin. Upgrading the
+dependency in `Cargo.toml` fails the build until every tag naming it is
+revisited — that is the tag's whole purpose: the upgrade cannot happen
+silently, and the place that breaks is pointed to by a span and a
+comment.
+
+The comment above the tag is required: what the code depends on, and
+why — the failure an upgrade would cause must be readable where the tag
+sits. Comment scanning uses the compiler's lexer, so strings and nested
+comments cannot fake a comment.
+
+The tag is written `#[servyi::dependson(..)]` — the `servyi` tool,
+registered by the consuming crate (`#![feature(register_tool)]`
+`#![register_tool(servyi)]`; the pinned nightly carries the feature).
+It goes on an item. The manifest is the crate's `Cargo.toml`
+(`CARGO_MANIFEST_DIR`), or the one `SERVYI_DEPENDSON_MANIFEST` names —
+the escape the fixture battery uses, since the driver compiles fixtures
+standalone. A dependency pinned by `path` alone carries no pin for a
+tag to hold; a tag that names nothing in the manifest is an error.
+
+The `lint-policy` action denies it: `-D dependson`. The fixture battery
+covers positive and negative cases (`tests/good/dependson_ok.rs`,
+`tests/bad/dependson/`), checked against `tests/dependson-manifest.toml`.
